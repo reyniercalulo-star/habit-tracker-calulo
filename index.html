@@ -345,78 +345,6 @@
       transform: scale(1.2);
     }
 
-    /* Landing/Homepage Screen */
-    #screen-landing {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      padding: 20px;
-      text-align: center;
-    }
-    #screen-landing h1 {
-      font-size: 56px;
-      margin-bottom: 10px;
-    }
-    #screen-landing .tagline {
-      font-size: 20px;
-      color: var(--text-muted);
-      margin-bottom: 40px;
-    }
-    .feature-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 20px;
-      max-width: 800px;
-      margin-bottom: 40px;
-    }
-    .feature-card {
-      background: var(--bg-elevated);
-      padding: 24px;
-      border-radius: var(--radius);
-      text-align: left;
-    }
-    .feature-icon {
-      font-size: 40px;
-      margin-bottom: 12px;
-    }
-    .feature-title {
-      font-weight: 600;
-      font-size: 18px;
-      margin-bottom: 8px;
-    }
-    .feature-desc {
-      font-size: 14px;
-      color: var(--text-muted);
-    }
-    .cta-section {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-    .demo-preview {
-      background: var(--bg-elevated);
-      border-radius: var(--radius);
-      padding: 20px;
-      margin: 40px 0;
-      max-width: 600px;
-      width: 100%;
-    }
-    .demo-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-    }
-    .demo-streak {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 24px;
-    }
-
     /* Workout */
     .workout-header {
       display: flex;
@@ -772,61 +700,6 @@
 </head>
 <body>
   <div id="app">
-    <!-- Landing/Homepage Screen -->
-    <div id="screen-landing" class="screen">
-      <h1>🔥 Habit Tracker</h1>
-      <p class="tagline">Build better habits, one day at a time</p>
-
-      <div class="feature-grid">
-        <div class="feature-card">
-          <div class="feature-icon">📊</div>
-          <div class="feature-title">Track Progress</div>
-          <div class="feature-desc">Monitor your habits, workouts, and to-dos with beautiful visualizations</div>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">🎮</div>
-          <div class="feature-title">Gamified Experience</div>
-          <div class="feature-desc">Earn XP, level up, and maintain streaks to stay motivated</div>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">💪</div>
-          <div class="feature-title">Workout Tracking</div>
-          <div class="feature-desc">Log your exercises, track weights and reps, and see your progress</div>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">☁️</div>
-          <div class="feature-title">Real-time Sync</div>
-          <div class="feature-desc">Your data syncs instantly across all your devices</div>
-        </div>
-      </div>
-
-      <div class="demo-preview">
-        <div class="demo-header">
-          <div class="demo-streak">
-            <span>🔥</span>
-            <span style="font-weight: bold;">7 Day Streak!</span>
-          </div>
-          <div style="color: var(--accent); font-weight: 600;">Level 5</div>
-        </div>
-        <div class="xp-bar-container">
-          <div class="xp-bar" style="width: 65%"></div>
-        </div>
-        <div class="xp-text">
-          <span>Level 5</span>
-          <span>325 / 500 XP</span>
-        </div>
-      </div>
-
-      <div class="cta-section">
-        <button class="btn btn-primary" onclick="showLogin()" style="font-size: 18px; padding: 16px 32px;">Get Started Free</button>
-        <button class="btn" onclick="showLogin()" style="font-size: 18px; padding: 16px 32px;">Sign In</button>
-      </div>
-
-      <p style="margin-top: 24px; color: var(--text-muted); font-size: 14px;">
-        No credit card required • Syncs across devices • Privacy focused
-      </p>
-    </div>
-
     <!-- Today Screen -->
     <div id="screen-today" class="screen active">
       <div class="header">
@@ -1241,13 +1114,13 @@
       // Check auth state
       auth.onAuthStateChanged(user => {
         if (user) {
-          // User is signed in - go directly to today screen, never show landing
+          // User is signed in - go to today screen
           loadStateFromFirebase();
           showScreen('today');
           updateWelcomeMessage(user);
         } else {
-          // User is signed out - show landing page
-          showLanding();
+          // User is signed out - redirect to landing page
+          window.location.href = '/landing';
         }
       });
     }
@@ -1826,23 +1699,7 @@
       localStorage.setItem('theme', newTheme);
     }
 
-    function showLanding() {
-      // Don't show landing if user is logged in
-      if (auth.currentUser) {
-        showScreen('today');
-        return;
-      }
-      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-      document.getElementById('screen-landing').classList.add('active');
-      document.body.classList.add('login-mode');
-    }
-
     function showLogin() {
-      // Don't show login if user is already logged in
-      if (auth.currentUser) {
-        showScreen('today');
-        return;
-      }
       document.getElementById('login-form').style.display = 'block';
       document.getElementById('signup-form').style.display = 'none';
       document.getElementById('auth-error').classList.remove('show');
@@ -1944,7 +1801,7 @@
     function logout() {
       auth.signOut().then(() => {
         showToast('Logged out successfully');
-        showLanding();
+        window.location.href = '/landing';
       });
     }
 

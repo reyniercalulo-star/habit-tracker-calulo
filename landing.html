@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Habit Tracker - Build Better Habits</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <style>
+    :root {
+      --bg: #E9EFEC;
+      --bg-elevated: #FFFFFF;
+      --bg-elevated-2: #F5F8F6;
+      --text: #132119;
+      --text-muted: #52645A;
+      --accent: #1F5A40;
+      --accent-mint: #7FCCA4;
+      --accent-sunflower: #E9A100;
+      --accent-sunflower-light: #FFC43D;
+      --success: #7FCCA4;
+      --danger: #E9A100;
+      --border: #CBD8D1;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font: 'Bricolage Grotesque', sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0F1C17;
+      --bg-elevated: #172A22;
+      --bg-elevated-2: #1F362B;
+      --text: #E8F1EC;
+      --text-muted: #9FB5A9;
+      --accent: #7FCCA4;
+      --accent-mint: #1F5A40;
+      --accent-sunflower: #E9A100;
+      --accent-sunflower-light: #FFC43D;
+      --success: #7FCCA4;
+      --danger: #E9A100;
+      --border: #2C453A;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* Landing/Homepage Screen */
+    #screen-landing {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+      text-align: center;
+    }
+    #screen-landing h1 {
+      font-size: 56px;
+      margin-bottom: 10px;
+    }
+    #screen-landing .tagline {
+      font-size: 20px;
+      color: var(--text-muted);
+      margin-bottom: 40px;
+    }
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+      max-width: 800px;
+      margin-bottom: 40px;
+    }
+    .feature-card {
+      background: var(--bg-elevated);
+      padding: 24px;
+      border-radius: var(--radius);
+      text-align: left;
+    }
+    .feature-icon {
+      font-size: 40px;
+      margin-bottom: 12px;
+    }
+    .feature-title {
+      font-weight: 600;
+      font-size: 18px;
+      margin-bottom: 8px;
+    }
+    .feature-desc {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    .cta-section {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .demo-preview {
+      background: var(--bg-elevated);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin: 40px 0;
+      max-width: 600px;
+      width: 100%;
+    }
+    .demo-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .demo-streak {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 24px;
+    }
+
+    /* Buttons */
+    .btn {
+      background: var(--bg-elevated-2);
+      border: none;
+      color: var(--text);
+      padding: 12px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 48px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--accent); color: var(--bg); font-weight: 600; }
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(31, 90, 64, 0.2);
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+      backdrop-filter: blur(4px);
+    }
+    .modal-overlay.active { display: flex; animation: fadeIn 0.3s ease; }
+    .modal {
+      background: var(--bg-elevated);
+      border-radius: var(--radius);
+      padding: 20px;
+      width: 100%;
+      max-width: 400px;
+      max-height: 80vh;
+      overflow-y: auto;
+      animation: slideUp 0.3s ease;
+    }
+    .modal h2 { margin-top: 0; }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Auth Modal (Login/Signup) */
+    .auth-modal {
+      background: var(--bg-elevated);
+      border-radius: var(--radius);
+      padding: 32px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      animation: slideUp 0.4s ease;
+    }
+    .auth-modal h1 {
+      font-size: 32px;
+      margin: 0 0 8px 0;
+      text-align: center;
+    }
+    .auth-modal .subtitle {
+      text-align: center;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+    .auth-modal .form-group { margin-bottom: 16px; }
+    .auth-modal .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .auth-modal .input {
+      width: 100%;
+      background: var(--bg-elevated-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 16px;
+      min-height: 48px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .auth-modal .input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(31, 90, 64, 0.1);
+    }
+    .auth-modal .btn {
+      width: 100%;
+      margin-top: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .auth-modal .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(31, 90, 64, 0.2);
+    }
+    .auth-modal .btn:active {
+      transform: translateY(0);
+    }
+    .auth-switch {
+      text-align: center;
+      margin-top: 20px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+    .auth-switch a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .auth-switch a:hover {
+      text-decoration: underline;
+    }
+    .auth-error {
+      background: rgba(233, 161, 0, 0.1);
+      border: 1px solid var(--danger);
+      color: var(--danger);
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 16px;
+      font-size: 14px;
+      display: none;
+    }
+    .auth-error.show { display: block; animation: shake 0.5s ease; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    .close-modal-btn {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: none;
+      border: none;
+      font-size: 24px;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 8px;
+      line-height: 1;
+      transition: color 0.2s ease;
+    }
+    .close-modal-btn:hover {
+      color: var(--text);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-elevated-2);
+      color: var(--text);
+      padding: 12px 24px;
+      border-radius: var(--radius-sm);
+      z-index: 200;
+      animation: toast-in 0.3s ease;
+    }
+    @keyframes toast-in {
+      from { opacity: 0; transform: translate(-50%, 20px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body>
+  <div id="screen-landing">
+    <h1>🔥 Habit Tracker</h1>
+    <p class="tagline">Build better habits, one day at a time</p>
+
+    <div class="feature-grid">
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <div class="feature-title">Track Progress</div>
+        <div class="feature-desc">Monitor your habits, workouts, and to-dos with beautiful visualizations</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🎮</div>
+        <div class="feature-title">Gamified Experience</div>
+        <div class="feature-desc">Earn XP, level up, and maintain streaks to stay motivated</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💪</div>
+        <div class="feature-title">Workout Tracking</div>
+        <div class="feature-desc">Log your exercises, track weights and reps, and see your progress</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">☁️</div>
+        <div class="feature-title">Real-time Sync</div>
+        <div class="feature-desc">Your data syncs instantly across all your devices</div>
+      </div>
+    </div>
+
+    <div class="demo-preview">
+      <div class="demo-header">
+        <div class="demo-streak">
+          <span>🔥</span>
+          <span style="font-weight: bold;">7 Day Streak!</span>
+        </div>
+        <div style="color: var(--accent); font-weight: 600;">Level 5</div>
+      </div>
+      <div style="height: 24px; background: var(--bg-elevated-2); border-radius: 12px; overflow: hidden; margin-bottom: 8px;">
+        <div style="height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-mint)); border-radius: 12px; width: 65%;"></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 14px; color: var(--text-muted);">
+        <span>Level 5</span>
+        <span>325 / 500 XP</span>
+      </div>
+    </div>
+
+    <div class="cta-section">
+      <button class="btn btn-primary" onclick="showLogin()" style="font-size: 18px; padding: 16px 32px;">Get Started Free</button>
+      <button class="btn" onclick="showLogin()" style="font-size: 18px; padding: 16px 32px;">Sign In</button>
+    </div>
+
+    <div style="margin-top: 20px;">
+      <a href="/app" style="color: var(--text-muted); text-decoration: none; font-size: 14px;">Already logged in? Go to app →</a>
+    </div>
+
+    <p style="margin-top: 24px; color: var(--text-muted); font-size: 14px;">
+      No credit card required • Syncs across devices • Privacy focused
+    </p>
+  </div>
+
+  <!-- Auth Modal (Login/Signup) -->
+  <div class="modal-overlay" id="auth-modal">
+    <div class="auth-modal" style="position: relative;">
+      <button class="close-modal-btn" onclick="closeAuthModal()">×</button>
+
+      <div id="login-form">
+        <h1>🔥 Welcome Back</h1>
+        <p class="subtitle">Sign in to continue your journey</p>
+
+        <div class="auth-error" id="auth-error"></div>
+
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" class="input" id="login-email" placeholder="your@email.com">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" class="input" id="login-password" placeholder="••••••••">
+        </div>
+        <button class="btn btn-primary" onclick="signIn()">Sign In</button>
+
+        <div class="auth-switch">
+          Don't have an account? <a onclick="showSignup()">Sign Up</a>
+        </div>
+      </div>
+
+      <div id="signup-form" style="display: none;">
+        <h1>🔥 Create Account</h1>
+        <p class="subtitle">Start building better habits today</p>
+
+        <div class="auth-error" id="auth-error"></div>
+
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" class="input" id="signup-email" placeholder="your@email.com">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" class="input" id="signup-password" placeholder="••••••••" minlength="6">
+        </div>
+        <div class="form-group">
+          <label>Confirm Password</label>
+          <input type="password" class="input" id="signup-confirm" placeholder="••••••••" minlength="6">
+        </div>
+        <button class="btn btn-primary" onclick="signUp()">Sign Up</button>
+
+        <div class="auth-switch">
+          Already have an account? <a onclick="showLogin()">Sign In</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Firebase Configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyCadLB7By5E6hWF_EjbnTFLzzTw_SC33EU",
+      authDomain: "habit-tracker-37ec0.firebaseapp.com",
+      databaseURL: "https://habit-tracker-37ec0-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "habit-tracker-37ec0",
+      storageBucket: "habit-tracker-37ec0.firebasestorage.app",
+      messagingSenderId: "350040272499",
+      appId: "1:350040272499:web:3a7701f3b8fa4d7c78c406",
+      measurementId: "G-9CHGKC1PT9"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+
+    // Initialize
+    function init() {
+      // Load theme
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme) {
+        document.documentElement.setAttribute('data-theme', savedTheme);
+      }
+
+      // Check auth state - if logged in, redirect to app
+      auth.onAuthStateChanged(user => {
+        if (user) {
+          // User is signed in - redirect to main app
+          window.location.href = '/app';
+        }
+      });
+    }
+
+    function showLogin() {
+      document.getElementById('login-form').style.display = 'block';
+      document.getElementById('signup-form').style.display = 'none';
+      document.getElementById('auth-error').classList.remove('show');
+      document.getElementById('auth-error').style.display = 'none';
+      document.getElementById('auth-modal').classList.add('active');
+    }
+
+    function showSignup() {
+      document.getElementById('login-form').style.display = 'none';
+      document.getElementById('signup-form').style.display = 'block';
+      document.getElementById('auth-error').classList.remove('show');
+      document.getElementById('auth-error').style.display = 'none';
+    }
+
+    function closeAuthModal() {
+      document.getElementById('auth-modal').classList.remove('active');
+    }
+
+    function showError(message) {
+      const errorDiv = document.getElementById('auth-error');
+      errorDiv.textContent = message;
+      errorDiv.style.display = 'block';
+      errorDiv.classList.add('show');
+    }
+
+    function getAuthErrorMessage(error) {
+      const errorCode = error.code;
+      switch (errorCode) {
+        case 'auth/invalid-email':
+          return 'Invalid email address';
+        case 'auth/user-disabled':
+          return 'This account has been disabled';
+        case 'auth/user-not-found':
+          return 'Account not found';
+        case 'auth/wrong-password':
+          return 'Invalid credentials';
+        case 'auth/email-already-in-use':
+          return 'Email already in use';
+        case 'auth/invalid-login-credentials':
+          return 'Invalid credentials';
+        case 'auth/weak-password':
+          return 'Password is too weak';
+        case 'auth/too-many-requests':
+          return 'Too many attempts. Try again later';
+        default:
+          return 'An error occurred. Please try again';
+      }
+    }
+
+    function signIn() {
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+
+      if (!email || !password) {
+        showError('Please fill in all fields');
+        return;
+      }
+
+      auth.signInWithEmailAndPassword(email, password)
+        .then(() => {
+          showToast('Welcome back! 🎉');
+          closeAuthModal();
+          // Redirect will happen automatically via auth state listener
+        })
+        .catch(error => {
+          showError(getAuthErrorMessage(error));
+        });
+    }
+
+    function signUp() {
+      const email = document.getElementById('signup-email').value;
+      const password = document.getElementById('signup-password').value;
+      const confirm = document.getElementById('signup-confirm').value;
+
+      if (!email || !password || !confirm) {
+        showError('Please fill in all fields');
+        return;
+      }
+
+      if (password !== confirm) {
+        showError('Passwords do not match');
+        return;
+      }
+
+      if (password.length < 6) {
+        showError('Password must be at least 6 characters');
+        return;
+      }
+
+      auth.createUserWithEmailAndPassword(email, password)
+        .then(() => {
+          showToast('Account created successfully! 🎉');
+          closeAuthModal();
+          // Redirect will happen automatically via auth state listener
+        })
+        .catch(error => {
+          showError(getAuthErrorMessage(error));
+        });
+    }
+
+    function showToast(message) {
+      const existingToast = document.querySelector('.toast');
+      if (existingToast) {
+        existingToast.remove();
+      }
+
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.textContent = message;
+      document.body.appendChild(toast);
+
+      setTimeout(() => {
+        toast.remove();
+      }, 3000);
+    }
+
+    init();
+  </script>
+</body>
+</html>
