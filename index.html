@@ -7,6 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <style>
     :root {
       --bg: #E9EFEC;
@@ -52,6 +55,9 @@
       max-width: 600px;
       margin: 0 auto;
       padding-bottom: 80px;
+    }
+    body.login-mode {
+      padding-bottom: 0;
     }
 
     .screen { display: none; padding: 16px; }
@@ -295,6 +301,9 @@
       max-width: 600px;
       margin: 0 auto;
     }
+    #screen-login ~ .tab-bar {
+      display: none;
+    }
     .tab {
       flex: 1;
       display: flex;
@@ -310,6 +319,29 @@
     }
     .tab.active { color: var(--accent); }
     .tab-icon { font-size: 24px; }
+
+    /* Login Screen */
+    #screen-login {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    #screen-login .card {
+      width: 100%;
+      max-width: 400px;
+    }
+    #screen-login h1 {
+      font-size: 48px;
+      margin-bottom: 10px;
+    }
+    #screen-login a {
+      text-decoration: none;
+      cursor: pointer;
+    }
+    #screen-login a:hover {
+      text-decoration: underline;
+    }
 
     /* Workout */
     .workout-header {
@@ -557,6 +589,7 @@
         <div style="display: flex; gap: 8px;">
           <button class="btn btn-small" onclick="toggleTheme()">🌓</button>
           <button class="btn btn-small" onclick="showDateSelector()">📅 <span id="current-date"></span></button>
+          <button class="btn btn-small" onclick="logout()">🚪</button>
         </div>
       </div>
 
@@ -676,6 +709,54 @@
         <span class="tab-icon">📊</span>
         <span>Progress</span>
       </button>
+    </div>
+  </div>
+
+  <!-- Login Screen -->
+  <div id="screen-login" class="screen">
+    <div style="text-align: center; padding: 40px 20px;">
+      <h1 style="font-size: 48px; margin-bottom: 10px;">🔥</h1>
+      <h1 style="margin-bottom: 40px;">Habit Tracker</h1>
+
+      <div class="card" style="max-width: 400px; margin: 0 auto;">
+        <div id="login-form">
+          <h2 style="margin-top: 0;">Sign In</h2>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" class="input" id="login-email" placeholder="your@email.com">
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input type="password" class="input" id="login-password" placeholder="••••••••">
+          </div>
+          <button class="btn btn-primary" style="width: 100%; margin-top: 16px;" onclick="signIn()">Sign In</button>
+          <p style="margin-top: 16px; color: var(--text-muted);">
+            Don't have an account? <a href="#" onclick="showSignup()" style="color: var(--accent);">Sign Up</a>
+          </p>
+        </div>
+
+        <div id="signup-form" style="display: none;">
+          <h2 style="margin-top: 0;">Sign Up</h2>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" class="input" id="signup-email" placeholder="your@email.com">
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input type="password" class="input" id="signup-password" placeholder="••••••••" minlength="6">
+          </div>
+          <div class="form-group">
+            <label>Confirm Password</label>
+            <input type="password" class="input" id="signup-confirm" placeholder="••••••••" minlength="6">
+          </div>
+          <button class="btn btn-primary" style="width: 100%; margin-top: 16px;" onclick="signUp()">Sign Up</button>
+          <p style="margin-top: 16px; color: var(--text-muted);">
+            Already have an account? <a href="#" onclick="showLogin()" style="color: var(--accent);">Sign In</a>
+          </p>
+        </div>
+
+        <div id="auth-error" style="color: var(--danger); margin-top: 12px; display: none;"></div>
+      </div>
     </div>
   </div>
 
@@ -879,6 +960,23 @@
 
     const restDays = [0, 4]; // Sunday (0) and Thursday (4)
 
+    // Firebase Configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyCadLB7By5E6hWF_EjbnTFLzzTw_SC33EU",
+      authDomain: "habit-tracker-37ec0.firebaseapp.com",
+      databaseURL: "https://habit-tracker-37ec0-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "habit-tracker-37ec0",
+      storageBucket: "habit-tracker-37ec0.firebasestorage.app",
+      messagingSenderId: "350040272499",
+      appId: "1:350040272499:web:3a7701f3b8fa4d7c78c406",
+      measurementId: "G-9CHGKC1PT9"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
     // Initialize
     function init() {
       // Load theme
@@ -887,35 +985,74 @@
         document.documentElement.setAttribute('data-theme', savedTheme);
       }
 
-      loadState();
-      if (state.habits.length === 0) {
-        state.habits = [...defaultHabits];
-      }
-      if (state.exercises.length === 0) {
-        state.exercises = [
-          ...defaultExercises.pushA,
-          ...defaultExercises.pullA,
-          ...defaultExercises.legs,
-          ...defaultExercises.pushB,
-          ...defaultExercises.pullB
-        ];
-      }
-      // Add bench alternatives to existing exercises
-      state.exercises = state.exercises.map(exercise => {
-        const allDefaults = [
-          ...defaultExercises.pushA,
-          ...defaultExercises.pullA,
-          ...defaultExercises.legs,
-          ...defaultExercises.pushB,
-          ...defaultExercises.pullB
-        ];
-        const defaultExercise = allDefaults.find(d => d.id === exercise.id);
-        if (defaultExercise && defaultExercise.benchAlt && !exercise.benchAlt) {
-          return { ...exercise, benchAlt: defaultExercise.benchAlt };
+      // Check auth state
+      auth.onAuthStateChanged(user => {
+        if (user) {
+          // User is signed in
+          loadStateFromFirebase();
+          showScreen('today');
+        } else {
+          // User is signed out
+          showLogin();
         }
-        return exercise;
       });
-      render();
+    }
+
+    function loadStateFromFirebase() {
+      const userId = auth.currentUser.uid;
+      const userRef = db.ref('users/' + userId);
+
+      userRef.once('value', snapshot => {
+        const data = snapshot.val();
+        if (data) {
+          state = { ...state, ...data };
+        } else {
+          // First time user, use defaults
+          state.habits = [...defaultHabits];
+          state.exercises = [
+            ...defaultExercises.pushA,
+            ...defaultExercises.pullA,
+            ...defaultExercises.legs,
+            ...defaultExercises.pushB,
+            ...defaultExercises.pullB
+          ];
+        }
+
+        // Add bench alternatives to existing exercises
+        state.exercises = state.exercises.map(exercise => {
+          const allDefaults = [
+            ...defaultExercises.pushA,
+            ...defaultExercises.pullA,
+            ...defaultExercises.legs,
+            ...defaultExercises.pushB,
+            ...defaultExercises.pullB
+          ];
+          const defaultExercise = allDefaults.find(d => d.id === exercise.id);
+          if (defaultExercise && defaultExercise.benchAlt && !exercise.benchAlt) {
+            return { ...exercise, benchAlt: defaultExercise.benchAlt };
+          }
+          return exercise;
+        });
+
+        render();
+      });
+    }
+
+    function saveStateToFirebase() {
+      const userId = auth.currentUser.uid;
+      if (!userId) return;
+
+      const userRef = db.ref('users/' + userId);
+      userRef.update({
+        habits: state.habits,
+        todos: state.todos,
+        exercises: state.exercises,
+        completions: state.completions,
+        workoutHistory: state.workoutHistory,
+        totalXP: state.totalXP,
+        longestStreak: state.longestStreak,
+        benchMode: state.benchMode
+      });
     }
 
     function loadState() {
@@ -927,6 +1064,7 @@
 
     function saveState() {
       localStorage.setItem('habitTrackerState', JSON.stringify(state));
+      saveStateToFirebase();
     }
 
     function getToday() {
@@ -1423,6 +1561,79 @@
       localStorage.setItem('theme', newTheme);
     }
 
+    function showLogin() {
+      document.getElementById('login-form').style.display = 'block';
+      document.getElementById('signup-form').style.display = 'none';
+      document.getElementById('auth-error').style.display = 'none';
+      document.body.classList.add('login-mode');
+      document.getElementById('screen-login').classList.add('active');
+    }
+
+    function showSignup() {
+      document.getElementById('login-form').style.display = 'none';
+      document.getElementById('signup-form').style.display = 'block';
+      document.getElementById('auth-error').style.display = 'none';
+    }
+
+    function showError(message) {
+      const errorDiv = document.getElementById('auth-error');
+      errorDiv.textContent = message;
+      errorDiv.style.display = 'block';
+    }
+
+    function signIn() {
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+
+      if (!email || !password) {
+        showError('Please fill in all fields');
+        return;
+      }
+
+      auth.signInWithEmailAndPassword(email, password)
+        .then(() => {
+          // Signed in successfully
+        })
+        .catch(error => {
+          showError(error.message);
+        });
+    }
+
+    function signUp() {
+      const email = document.getElementById('signup-email').value;
+      const password = document.getElementById('signup-password').value;
+      const confirm = document.getElementById('signup-confirm').value;
+
+      if (!email || !password || !confirm) {
+        showError('Please fill in all fields');
+        return;
+      }
+
+      if (password !== confirm) {
+        showError('Passwords do not match');
+        return;
+      }
+
+      if (password.length < 6) {
+        showError('Password must be at least 6 characters');
+        return;
+      }
+
+      auth.createUserWithEmailAndPassword(email, password)
+        .then(() => {
+          // Signed up successfully
+        })
+        .catch(error => {
+          showError(error.message);
+        });
+    }
+
+    function logout() {
+      auth.signOut().then(() => {
+        // Signed out
+      });
+    }
+
     function toggleTimer(habitId) {
       const habit = state.habits.find(h => h.id === habitId);
       if (!habit || !habit.targetTime) return;
@@ -1880,7 +2091,8 @@
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
 
       document.getElementById(`screen-${screen}`).classList.add('active');
-      document.querySelector(`[data-screen="${screen}"]`).classList.add('active');
+      const tab = document.querySelector(`[data-screen="${screen}"]`);
+      if (tab) tab.classList.add('active');
 
       if (screen === 'workout') {
         renderWorkoutScreen();
@@ -1890,6 +2102,25 @@
         renderProgress();
       } else {
         render();
+      }
+    }
+
+    function showScreen(screen) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(`screen-${screen}`).classList.add('active');
+      document.body.classList.remove('login-mode');
+
+      if (screen === 'today') {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelector('[data-screen="today"]').classList.add('active');
+      }
+
+      if (screen === 'workout') {
+        renderWorkoutScreen();
+      } else if (screen === 'todo') {
+        renderTodoList();
+      } else if (screen === 'progress') {
+        renderProgress();
       }
     }
 
