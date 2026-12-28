@@ -54,7 +54,7 @@
       min-height: 100vh;
       max-width: 600px;
       margin: 0 auto;
-      padding-bottom: 80px;
+      padding-bottom: 100px;
     }
     body.login-mode {
       padding-bottom: 0;
@@ -68,8 +68,13 @@
       align-items: center;
       justify-content: space-between;
       margin-bottom: 20px;
+      padding: 20px;
+      background: linear-gradient(135deg, var(--bg-elevated), var(--bg-elevated-2));
+      border-radius: var(--radius);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      border: 2px solid var(--accent);
     }
-    .header h1 { margin: 0; font-size: 24px; }
+    .header h1 { margin: 0; font-size: 26px; font-weight: 700; color: var(--accent); }
 
     .card {
       background: var(--bg-elevated);
@@ -294,12 +299,14 @@
       left: 0;
       right: 0;
       background: var(--bg-elevated);
-      border-top: 1px solid var(--border);
+      border-top: 2px solid var(--accent);
       display: flex;
       justify-content: space-around;
-      padding: 8px 0;
+      padding: 12px 0;
       max-width: 600px;
       margin: 0 auto;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
+      z-index: 50;
     }
     #screen-landing ~ .tab-bar {
       display: none;
@@ -309,16 +316,34 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 4px;
-      padding: 8px;
+      gap: 6px;
+      padding: 12px;
       background: none;
       border: none;
       color: var(--text-muted);
       cursor: pointer;
-      font-size: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      border-radius: 12px;
+      margin: 0 4px;
     }
-    .tab.active { color: var(--accent); }
-    .tab-icon { font-size: 24px; }
+    .tab:hover {
+      background: var(--bg-elevated-2);
+      transform: translateY(-2px);
+    }
+    .tab.active {
+      color: var(--accent);
+      background: rgba(31, 90, 64, 0.1);
+      box-shadow: 0 2px 8px rgba(31, 90, 64, 0.2);
+    }
+    .tab-icon {
+      font-size: 28px;
+      transition: transform 0.3s ease;
+    }
+    .tab.active .tab-icon {
+      transform: scale(1.2);
+    }
 
     /* Landing/Homepage Screen */
     #screen-landing {
@@ -1216,7 +1241,7 @@
       // Check auth state
       auth.onAuthStateChanged(user => {
         if (user) {
-          // User is signed in
+          // User is signed in - go directly to today screen
           loadStateFromFirebase();
           showScreen('today');
           updateWelcomeMessage(user);
