@@ -1182,7 +1182,7 @@
       workoutHistory: [], // [{ date, type, exercises: [{ name, sets: [{ weight, reps, completed }] }] }]
       totalXP: 0,
       longestStreak: 0,
-      viewDate: new Date().toISOString().split('T')[0],
+      viewDate: '',
       benchMode: false,
       activeTimers: {} // { habitId: { startTime, elapsed, interval } }
     };
@@ -1273,6 +1273,7 @@
 
     // Initialize
     function init() {
+      state.viewDate = getToday();
       // Load theme
       const savedTheme = localStorage.getItem('theme');
       if (savedTheme) {
@@ -1303,78 +1304,119 @@
       }
     }
 
-    function loadStateFromFirebase() {
-      const userId = auth.currentUser.uid;
-      const userRef = db.ref('users/' + userId);
+    // ---------- Per-account realtime sync (users/<uid>) ----------
+    let userRef = null;
+    let dataLoaded = false;
 
-      // Real-time listener for automatic updates
+    // Firebase drops empty arrays/objects and may return lists as objects
+    function toList(value) {
+      return Object.values(value || {}).filter(Boolean);
+    }
+
+    function emptyDay() {
+      return { habits: [], todos: [], workout: false, warmup: false, stretching: false, habitTimes: {} };
+    }
+
+    function ensureDay(date) {
+      if (!state.completions[date]) state.completions[date] = emptyDay();
+      return state.completions[date];
+    }
+
+    function getWorkoutKey(e) {
+      if (e.workout) return e.workout;
+      // Older saved data has no workout field: work it out from the default ids
+      const n = e.id <= 34 ? e.id : e.order + 1;
+      if (n <= 6) return 'pushA';
+      if (n <= 13) return 'pullA';
+      if (n <= 21) return 'legs';
+      if (n <= 27) return 'pushB';
+      return 'pullB';
+    }
+
+    function getExercisesFor(type) {
+      return state.exercises.filter(e => e.workout === type).sort((a, b) => a.order - b.order);
+    }
+
+    function applyData(data) {
+      const allDefaults = Object.values(defaultExercises).flat();
+      const source = data || { habits: defaultHabits, exercises: allDefaults };
+
+      state.habits = toList(source.habits).map(h => ({ ...h }));
+      state.todos = toList(source.todos);
+      state.exercises = toList(source.exercises).map(e => {
+        const def = allDefaults.find(d => d.id === e.id);
+        const out = { ...e, workout: getWorkoutKey(e) };
+        if (def && def.benchAlt && !out.benchAlt) out.benchAlt = def.benchAlt;
+        return out;
+      });
+      state.workoutHistory = toList(source.workoutHistory).map(w => ({ ...w, exercises: toList(w.exercises) }));
+
+      state.completions = {};
+      Object.entries(source.completions || {}).forEach(([date, day]) => {
+        state.completions[date] = {
+          ...emptyDay(),
+          ...day,
+          habits: toList(day.habits),
+          todos: toList(day.todos),
+          habitTimes: { ...(day.habitTimes || {}) }
+        };
+      });
+
+      state.totalXP = source.totalXP || 0;
+      state.longestStreak = source.longestStreak || 0;
+      state.benchMode = !!source.benchMode;
+    }
+
+    function loadStateFromFirebase() {
+      if (userRef) userRef.off();
+      dataLoaded = false;
+      userRef = db.ref('users/' + auth.currentUser.uid);
+
+      // Runs on first load and every time this account's data changes
       userRef.on('value', snapshot => {
         const data = snapshot.val();
-        if (data) {
-          state = { ...state, ...data };
-        } else {
-          // First time user, use defaults
-          state.habits = [...defaultHabits];
-          state.exercises = [
-            ...defaultExercises.pushA,
-            ...defaultExercises.pullA,
-            ...defaultExercises.legs,
-            ...defaultExercises.pushB,
-            ...defaultExercises.pullB
-          ];
-        }
-
-        // Add bench alternatives to existing exercises
-        state.exercises = state.exercises.map(exercise => {
-          const allDefaults = [
-            ...defaultExercises.pushA,
-            ...defaultExercises.pullA,
-            ...defaultExercises.legs,
-            ...defaultExercises.pushB,
-            ...defaultExercises.pullB
-          ];
-          const defaultExercise = allDefaults.find(d => d.id === exercise.id);
-          if (defaultExercise && defaultExercise.benchAlt && !exercise.benchAlt) {
-            return { ...exercise, benchAlt: defaultExercise.benchAlt };
-          }
-          return exercise;
-        });
-
+        applyData(data);
+        dataLoaded = true;
         render();
+        if (!data) saveState(); // first login: store the starter data
+      }, error => {
+        console.error(error);
+        showToast('Could not load your data. Check your connection and database rules.');
       });
     }
 
-    function saveStateToFirebase() {
-      const userId = auth.currentUser.uid;
-      if (!userId) return;
+    function saveState() {
+      if (!dataLoaded || !auth.currentUser) return; // never overwrite before loading
 
-      const userRef = db.ref('users/' + userId);
-      userRef.update({
+      const { streak } = getStreakData();
+      state.longestStreak = Math.max(state.longestStreak, streak);
+
+      // JSON round trip removes undefined values, which Firebase rejects
+      const data = JSON.parse(JSON.stringify({
         habits: state.habits,
         todos: state.todos,
         exercises: state.exercises,
         completions: state.completions,
         workoutHistory: state.workoutHistory,
         totalXP: state.totalXP,
+        currentStreak: streak,
         longestStreak: state.longestStreak,
         benchMode: state.benchMode
+      }));
+
+      userRef.update(data).catch(error => {
+        console.error(error);
+        showToast('Save failed. Check your connection and database rules.');
       });
     }
 
-    function loadState() {
-      const saved = localStorage.getItem('habitTrackerState');
-      if (saved) {
-        state = { ...state, ...JSON.parse(saved) };
-      }
-    }
-
-    function saveState() {
-      localStorage.setItem('habitTrackerState', JSON.stringify(state));
-      saveStateToFirebase();
+    // Local date (not UTC), so "today" is right in the Philippines
+    function toDateStr(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
     function getToday() {
-      return new Date().toISOString().split('T')[0];
+      return toDateStr(new Date());
     }
 
     function getDayOfWeek(dateStr) {
@@ -1391,77 +1433,35 @@
       return restDays.includes(dayOfWeek);
     }
 
-    function getStreakData() {
-      const today = getToday();
-      const completions = state.completions;
-      let streak = 0;
-      let missedDays = 0;
-      let frozen = false;
-      let hasCompletedToday = false;
+    function isDayDone(dateStr) {
+      const day = state.completions[dateStr];
+      return !!day && (day.habits.length > 0 || day.todos.length > 0 || !!day.workout);
+    }
 
-      const date = new Date(today);
-      const dayCompletions = completions[today];
-      if (dayCompletions) {
-        const hasHabit = dayCompletions.habits && dayCompletions.habits.length > 0;
-        const hasTodo = dayCompletions.todos && dayCompletions.todos.length > 0;
-        const hasWorkout = dayCompletions.workout;
-        hasCompletedToday = hasHabit || hasTodo || hasWorkout;
-      }
+    // Rest days are skipped. Up to 2 missed days in a row keep the streak alive.
+    function getStreakData(dateStr = getToday()) {
+      const hasCompletedToday = isDayDone(dateStr);
+      let streak = hasCompletedToday ? 1 : 0;
+      let missed = 0;
+      let missedLast = null;
+      const checkDate = new Date(dateStr);
 
-      // Calculate streak going backwards, skipping rest days
-      let checkDate = new Date(today);
-      if (hasCompletedToday) {
-        streak = 1;
+      for (let i = 0; i < 1500 && missed <= 2; i++) {
         checkDate.setDate(checkDate.getDate() - 1);
-      } else {
-        checkDate.setDate(checkDate.getDate() - 1);
-      }
+        const day = toDateStr(checkDate);
+        if (isRestDay(day)) continue;
 
-      while (true) {
-        const dateStr = checkDate.toISOString().split('T')[0];
-        const dayData = completions[dateStr];
-
-        // Skip rest days - they don't count toward streak
-        if (isRestDay(dateStr)) {
-          checkDate.setDate(checkDate.getDate() - 1);
-          continue;
-        }
-
-        if (dayData) {
-          const hasHabit = dayData.habits && dayData.habits.length > 0;
-          const hasTodo = dayData.todos && dayData.todos.length > 0;
-          const hasWorkout = dayData.workout;
-          const completed = hasHabit || hasTodo || hasWorkout;
-
-          if (completed) {
-            if (frozen) {
-              frozen = false;
-              missedDays = 0;
-            }
-            streak++;
-          } else {
-            missedDays++;
-            if (missedDays <= 2) {
-              frozen = true;
-            } else {
-              streak = 0;
-              break;
-            }
-          }
+        const done = isDayDone(day);
+        if (missedLast === null) missedLast = !done;
+        if (done) {
+          streak++;
+          missed = 0;
         } else {
-          missedDays++;
-          if (missedDays <= 2) {
-            frozen = true;
-          } else {
-            streak = 0;
-            break;
-          }
+          missed++;
         }
-
-        checkDate.setDate(checkDate.getDate() - 1);
-        if (streak > 365) break;
       }
 
+      const frozen = !hasCompletedToday && streak > 0 && missedLast;
       return { streak, frozen, hasCompletedToday };
     }
 
@@ -1492,7 +1492,13 @@
       renderWorkout();
       renderTodos();
       renderProgress();
+      renderTodoList();
+      if (document.getElementById('screen-workout').classList.contains('active')) renderWorkoutScreen();
+    }
+
+    function commit() {
       saveState();
+      render();
     }
 
     function renderDateDisplays() {
@@ -1641,9 +1647,7 @@
 
     function toggleHabit(id) {
       const date = state.viewDate;
-      if (!state.completions[date]) {
-        state.completions[date] = { habits: [], todos: [], workout: false, warmup: false, stretching: false };
-      }
+      ensureDay(date);
 
       const habit = state.habits.find(h => h.id === id);
       const index = state.completions[date].habits.indexOf(id);
@@ -1657,7 +1661,7 @@
         animateFlame();
       }
 
-      render();
+      commit();
     }
 
     function getExerciseDisplayName(exercise, workoutType, dayOfWeek) {
@@ -1688,14 +1692,7 @@
         return;
       }
 
-      const exercises = state.exercises.filter(e => {
-        if (workoutType === 'pushA') return e.order >= 0 && e.order <= 5;
-        if (workoutType === 'pullA') return e.order >= 7 && e.order <= 13;
-        if (workoutType === 'legs') return e.order >= 14 && e.order <= 21;
-        if (workoutType === 'pushB') return e.order >= 22 && e.order <= 27;
-        if (workoutType === 'pullB') return e.order >= 28 && e.order <= 34;
-        return false;
-      });
+      const exercises = getExercisesFor(workoutType);
 
       const workoutNames = {
         pushA: 'Push A',
@@ -1759,16 +1756,7 @@
         return;
       }
 
-      // Get exercises for this workout
-      let exercises;
-      if (workoutType === 'pushA') exercises = state.exercises.filter(e => e.order >= 0 && e.order <= 5);
-      else if (workoutType === 'pullA') exercises = state.exercises.filter(e => e.order >= 7 && e.order <= 13);
-      else if (workoutType === 'legs') exercises = state.exercises.filter(e => e.order >= 14 && e.order <= 21);
-      else if (workoutType === 'pushB') exercises = state.exercises.filter(e => e.order >= 22 && e.order <= 27);
-      else if (workoutType === 'pullB') exercises = state.exercises.filter(e => e.order >= 28 && e.order <= 34);
-      else exercises = [];
-
-      exercises = exercises.sort((a, b) => a.order - b.order);
+      const exercises = getExercisesFor(workoutType);
 
       // Warm-up and stretching section
       let html = `
@@ -1815,7 +1803,11 @@
         `;
       }).join('');
 
+      const typed = [...container.querySelectorAll('.set-input')].map(el => [el.id, el.value]);
+      const ticked = [...container.querySelectorAll('.set-checkbox.checked')].map(el => el.id);
       container.innerHTML = html;
+      typed.forEach(([id, value]) => { const el = document.getElementById(id); if (el) el.value = value; });
+      ticked.forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('checked'); });
       renderExerciseList();
     }
 
@@ -1838,24 +1830,23 @@
 
     function toggleWarmup() {
       const date = state.viewDate;
-      if (!state.completions[date]) {
-        state.completions[date] = { habits: [], todos: [], workout: false, warmup: false, stretching: false };
-      }
+      ensureDay(date);
       state.completions[date].warmup = !state.completions[date].warmup;
+      saveState();
       renderWorkoutScreen();
     }
 
     function toggleStretching() {
       const date = state.viewDate;
-      if (!state.completions[date]) {
-        state.completions[date] = { habits: [], todos: [], workout: false, warmup: false, stretching: false };
-      }
+      ensureDay(date);
       state.completions[date].stretching = !state.completions[date].stretching;
+      saveState();
       renderWorkoutScreen();
     }
 
     function toggleBenchMode() {
       state.benchMode = !state.benchMode;
+      saveState();
       renderWorkoutScreen();
     }
 
@@ -1994,12 +1985,7 @@
       if (!habit || !habit.targetTime) return;
 
       const date = state.viewDate;
-      if (!state.completions[date]) {
-        state.completions[date] = { habits: [], todos: [], workout: false, warmup: false, stretching: false, habitTimes: {} };
-      }
-      if (!state.completions[date].habitTimes) {
-        state.completions[date].habitTimes = {};
-      }
+      ensureDay(date);
 
       const timer = state.activeTimers[habitId];
 
@@ -2017,7 +2003,7 @@
         const interval = setInterval(() => {
           const newElapsed = Math.floor((Date.now() - startTime) / 1000);
           state.activeTimers[habitId].elapsed = newElapsed;
-          state.completions[date].habitTimes[habitId] = newElapsed;
+          ensureDay(date).habitTimes[habitId] = newElapsed;
           renderHabits();
         }, 1000);
 
@@ -2058,15 +2044,7 @@
         return;
       }
 
-      let exercises;
-      if (workoutType === 'pushA') exercises = state.exercises.filter(e => e.order >= 0 && e.order <= 5);
-      else if (workoutType === 'pullA') exercises = state.exercises.filter(e => e.order >= 7 && e.order <= 13);
-      else if (workoutType === 'legs') exercises = state.exercises.filter(e => e.order >= 14 && e.order <= 21);
-      else if (workoutType === 'pushB') exercises = state.exercises.filter(e => e.order >= 22 && e.order <= 27);
-      else if (workoutType === 'pullB') exercises = state.exercises.filter(e => e.order >= 28 && e.order <= 34);
-      else exercises = [];
-
-      exercises = exercises.sort((a, b) => a.order - b.order);
+      const exercises = getExercisesFor(workoutType);
 
       const workoutData = {
         date,
@@ -2087,15 +2065,13 @@
 
       state.workoutHistory.push(workoutData);
 
-      if (!state.completions[date]) {
-        state.completions[date] = { habits: [], todos: [], workout: false, warmup: false, stretching: false };
-      }
+      ensureDay(date);
       state.completions[date].workout = true;
 
       addXP(30);
       animateFlame();
 
-      render();
+      commit();
       showToast('Workout completed! +30 XP');
     }
 
@@ -2112,11 +2088,7 @@
       };
 
       container.innerHTML = allExercises.map(exercise => {
-        let workoutType = 'pushA';
-        if (exercise.order >= 7 && exercise.order <= 13) workoutType = 'pullA';
-        else if (exercise.order >= 14 && exercise.order <= 21) workoutType = 'legs';
-        else if (exercise.order >= 22 && exercise.order <= 27) workoutType = 'pushB';
-        else if (exercise.order >= 28 && exercise.order <= 34) workoutType = 'pullB';
+        const workoutType = exercise.workout;
 
         return `
           <div class="habit-item">
@@ -2159,7 +2131,7 @@
         return;
       }
 
-      const today = new Date().toISOString().split('T')[0];
+      const today = getToday();
 
       container.innerHTML = sortedTodos.map(todo => {
         const isCompleted = completions.todos.includes(todo.id);
@@ -2194,9 +2166,7 @@
 
     function toggleTodo(id) {
       const date = state.viewDate;
-      if (!state.completions[date]) {
-        state.completions[date] = { habits: [], todos: [], workout: false, warmup: false, stretching: false };
-      }
+      ensureDay(date);
 
       const todo = state.todos.find(t => t.id === id);
       const index = state.completions[date].todos.indexOf(id);
@@ -2219,7 +2189,7 @@
         }
       }
 
-      render();
+      commit();
     }
 
     function renderTodoList() {
@@ -2248,7 +2218,7 @@
         return;
       }
 
-      const today = new Date().toISOString().split('T')[0];
+      const today = getToday();
 
       container.innerHTML = sortedTodos.map(todo => {
         const isCompleted = completions.todos.includes(todo.id);
@@ -2325,8 +2295,7 @@
           if (completed) {
             statusClass = 'done';
           } else {
-            const { frozen } = getStreakDataForDate(dateStr);
-            if (frozen) {
+            if (getStreakData(dateStr).streak > 0) {
               statusClass = 'frozen';
             } else {
               statusClass = 'broken';
@@ -2338,74 +2307,6 @@
       }
 
       container.innerHTML = html;
-    }
-
-    function getStreakDataForDate(dateStr) {
-      const completions = state.completions;
-      let streak = 0;
-      let missedDays = 0;
-      let frozen = false;
-
-      const checkDate = new Date(dateStr);
-      const dayCompletions = completions[dateStr];
-      const hasCompleted = dayCompletions && (
-        (dayCompletions.habits && dayCompletions.habits.length > 0) ||
-        (dayCompletions.todos && dayCompletions.todos.length > 0) ||
-        dayCompletions.workout
-      );
-
-      if (hasCompleted) {
-        streak = 1;
-        checkDate.setDate(checkDate.getDate() - 1);
-      } else {
-        checkDate.setDate(checkDate.getDate() - 1);
-      }
-
-      while (true) {
-        const checkDateStr = checkDate.toISOString().split('T')[0];
-
-        if (isRestDay(checkDateStr)) {
-          checkDate.setDate(checkDate.getDate() - 1);
-          continue;
-        }
-
-        const dayData = completions[checkDateStr];
-
-        if (dayData) {
-          const completed = (dayData.habits && dayData.habits.length > 0) ||
-                           (dayData.todos && dayData.todos.length > 0) ||
-                           dayData.workout;
-
-          if (completed) {
-            if (frozen) {
-              frozen = false;
-              missedDays = 0;
-            }
-            streak++;
-          } else {
-            missedDays++;
-            if (missedDays <= 2) {
-              frozen = true;
-            } else {
-              streak = 0;
-              break;
-            }
-          }
-        } else {
-          missedDays++;
-          if (missedDays <= 2) {
-            frozen = true;
-          } else {
-            streak = 0;
-            break;
-          }
-        }
-
-        checkDate.setDate(checkDate.getDate() - 1);
-        if (streak > 365) break;
-      }
-
-      return { streak, frozen };
     }
 
     function renderWorkoutHistory() {
@@ -2549,7 +2450,7 @@
       }
 
       closeHabitModal();
-      render();
+      commit();
     }
 
     function editHabit(id) {
@@ -2562,7 +2463,7 @@
         Object.keys(state.completions).forEach(date => {
           state.completions[date].habits = state.completions[date].habits.filter(hid => hid !== id);
         });
-        render();
+        commit();
         showToast('Habit deleted');
       }
     }
@@ -2621,7 +2522,7 @@
       }
 
       closeTodoModal();
-      render();
+      commit();
     }
 
     function editTodo(id) {
@@ -2634,7 +2535,7 @@
         Object.keys(state.completions).forEach(date => {
           state.completions[date].todos = state.completions[date].todos.filter(tid => tid !== id);
         });
-        render();
+        commit();
         showToast('To-do deleted');
       }
     }
@@ -2651,11 +2552,7 @@
         title.textContent = 'Edit Exercise';
         document.getElementById('exercise-name').value = exercise.name;
 
-        let workoutType = 'pushA';
-        if (exercise.order >= 7 && exercise.order <= 13) workoutType = 'pullA';
-        else if (exercise.order >= 14 && exercise.order <= 21) workoutType = 'legs';
-        else if (exercise.order >= 22 && exercise.order <= 27) workoutType = 'pushB';
-        else if (exercise.order >= 28 && exercise.order <= 34) workoutType = 'pullB';
+        const workoutType = exercise.workout;
 
         document.getElementById('exercise-workout').value = workoutType;
         document.getElementById('exercise-sets').value = exercise.sets || 3;
@@ -2687,30 +2584,15 @@
         return;
       }
 
-      let order;
-      if (workoutType === 'pushA') order = 0;
-      else if (workoutType === 'pullA') order = 7;
-      else if (workoutType === 'legs') order = 14;
-      else if (workoutType === 'pushB') order = 22;
-      else if (workoutType === 'pullB') order = 28;
-
-      const maxOrder = Math.max(...state.exercises
-        .filter(e => {
-          if (workoutType === 'pushA') return e.order >= 0 && e.order <= 5;
-          if (workoutType === 'pullA') return e.order >= 7 && e.order <= 13;
-          if (workoutType === 'legs') return e.order >= 14 && e.order <= 21;
-          if (workoutType === 'pushB') return e.order >= 22 && e.order <= 27;
-          if (workoutType === 'pullB') return e.order >= 28 && e.order <= 34;
-          return false;
-        })
-        .map(e => e.order), order - 1);
+      const maxOrder = Math.max(-1, ...getExercisesFor(workoutType).map(e => e.order));
 
       if (editingExerciseId) {
         const exercise = state.exercises.find(e => e.id === editingExerciseId);
         exercise.name = name;
         exercise.sets = sets;
         exercise.reps = reps;
-        exercise.order = maxOrder + 1;
+        if (exercise.workout !== workoutType) exercise.order = maxOrder + 1;
+        exercise.workout = workoutType;
       } else {
         const newId = Math.max(0, ...state.exercises.map(e => e.id)) + 1;
         state.exercises.push({
@@ -2718,11 +2600,13 @@
           name,
           sets,
           reps,
+          workout: workoutType,
           order: maxOrder + 1
         });
       }
 
       closeExerciseModal();
+      saveState();
       renderWorkoutScreen();
     }
 
@@ -2733,7 +2617,8 @@
     function deleteExercise(id) {
       if (confirm('Delete this exercise?')) {
         state.exercises = state.exercises.filter(e => e.id !== id);
-        renderWorkoutScreen();
+        saveState();
+      renderWorkoutScreen();
         showToast('Exercise deleted');
       }
     }
