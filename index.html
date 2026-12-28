@@ -1595,6 +1595,30 @@
       errorDiv.style.display = 'block';
     }
 
+    function getAuthErrorMessage(error) {
+      const errorCode = error.code;
+      switch (errorCode) {
+        case 'auth/invalid-email':
+          return 'Invalid email address';
+        case 'auth/user-disabled':
+          return 'This account has been disabled';
+        case 'auth/user-not-found':
+          return 'Account not found';
+        case 'auth/wrong-password':
+          return 'Invalid credentials';
+        case 'auth/email-already-in-use':
+          return 'Email already in use';
+        case 'auth/invalid-login-credentials':
+          return 'Invalid credentials';
+        case 'auth/weak-password':
+          return 'Password is too weak';
+        case 'auth/too-many-requests':
+          return 'Too many attempts. Try again later';
+        default:
+          return 'An error occurred. Please try again';
+      }
+    }
+
     function signIn() {
       const email = document.getElementById('login-email').value;
       const password = document.getElementById('login-password').value;
@@ -1609,7 +1633,7 @@
           showToast('Welcome back! 🎉');
         })
         .catch(error => {
-          showError(error.message);
+          showError(getAuthErrorMessage(error));
         });
     }
 
@@ -1638,7 +1662,7 @@
           showToast('Account created successfully! 🎉');
         })
         .catch(error => {
-          showError(error.message);
+          showError(getAuthErrorMessage(error));
         });
     }
 
