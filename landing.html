@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Habit Tracker - Build Better Habits</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -302,6 +302,83 @@
     @keyframes toast-in {
       from { opacity: 0; transform: translate(-50%, 20px); }
       to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    /* Mobile Responsive (screens under 768px) */
+    @media (max-width: 767px) {
+      /* iPhone safe areas */
+      body {
+        padding: 20px;
+      }
+
+      /* Ensure no horizontal scroll */
+      html, body {
+        overflow-x: hidden;
+        max-width: 100vw;
+      }
+
+      /* Buttons minimum 44px */
+      .btn {
+        min-height: 44px;
+        min-width: 44px;
+      }
+
+      /* Input text minimum 16px to prevent zoom on iOS */
+      .input {
+        font-size: 16px;
+        min-height: 48px;
+      }
+
+      /* Feature grid - stack on mobile */
+      .feature-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      .feature-card {
+        padding: 20px;
+      }
+
+      /* Demo preview */
+      .demo-preview {
+        padding: 16px;
+      }
+      .demo-header {
+        flex-direction: column;
+        gap: 12px;
+        text-align: center;
+      }
+
+      /* CTA section */
+      .cta-section {
+        flex-direction: column;
+        width: 100%;
+      }
+      .cta-section .btn {
+        width: 100%;
+      }
+
+      /* Heading adjustments */
+      #screen-landing h1 {
+        font-size: 40px;
+      }
+      .tagline {
+        font-size: 16px;
+      }
+
+      /* Modal adjustments */
+      .modal {
+        max-height: 90vh;
+        padding: 16px;
+      }
+      .auth-modal {
+        padding: 24px;
+        max-width: 100%;
+      }
+
+      /* Toast positioning */
+      .toast {
+        bottom: 80px;
+      }
     }
   </style>
 </head>

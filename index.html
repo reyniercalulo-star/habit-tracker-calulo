@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Habit Tracker</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -696,6 +696,174 @@
       padding: 4px;
     }
     .drag-handle:active { cursor: grabbing; }
+
+    /* Mobile Responsive (screens under 768px) */
+    @media (max-width: 767px) {
+      /* iPhone safe areas */
+      body {
+        padding-bottom: calc(100px + env(safe-area-inset-bottom));
+      }
+      .tab-bar {
+        padding-bottom: calc(12px + env(safe-area-inset-bottom));
+      }
+
+      /* Ensure no horizontal scroll */
+      html, body {
+        overflow-x: hidden;
+        max-width: 100vw;
+      }
+
+      /* Buttons and checkboxes minimum 44px */
+      .btn {
+        min-height: 44px;
+        min-width: 44px;
+      }
+      .btn-small {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 10px 12px;
+      }
+      .btn-icon {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 10px;
+      }
+      .habit-checkbox {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+      }
+      .set-checkbox {
+        width: 40px;
+        height: 40px;
+        min-width: 40px;
+        min-height: 40px;
+      }
+      .toggle-switch {
+        width: 56px;
+        height: 32px;
+      }
+      .toggle-switch::after {
+        width: 28px;
+        height: 28px;
+      }
+      .toggle-switch.active::after {
+        transform: translateX(24px);
+      }
+
+      /* Input text minimum 16px to prevent zoom on iOS */
+      .input, .select {
+        font-size: 16px;
+        min-height: 48px;
+      }
+
+      /* Tab bar adjustments */
+      .tab-bar {
+        padding: 8px 0;
+      }
+      .tab {
+        padding: 8px;
+        gap: 4px;
+      }
+      .tab-icon {
+        font-size: 24px;
+      }
+      .tab {
+        font-size: 11px;
+      }
+
+      /* Header adjustments */
+      .header {
+        padding: 16px;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .header h1 {
+        font-size: 22px;
+      }
+
+      /* Card spacing */
+      .card {
+        padding: 14px;
+        margin-bottom: 10px;
+      }
+
+      /* Habit items */
+      .habit-item {
+        padding: 10px;
+        gap: 10px;
+      }
+
+      /* Modal adjustments */
+      .modal {
+        max-height: 90vh;
+        padding: 16px;
+      }
+      .auth-modal {
+        padding: 24px;
+        max-width: 100%;
+      }
+
+      /* Calendar grid - ensure it fits */
+      .calendar-grid {
+        gap: 2px;
+      }
+      .calendar-day {
+        font-size: 11px;
+      }
+
+      /* Stat grid - stack on very small screens */
+      .stat-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+      .stat-card {
+        padding: 12px;
+      }
+      .stat-value {
+        font-size: 24px;
+      }
+
+      /* Exercise cards */
+      .exercise-card {
+        padding: 12px;
+      }
+      .set-row {
+        gap: 6px;
+      }
+      .set-input {
+        padding: 8px;
+        font-size: 16px;
+      }
+
+      /* Toast positioning */
+      .toast {
+        bottom: calc(100px + env(safe-area-inset-bottom));
+      }
+
+      /* Streak section */
+      .streak-section {
+        padding: 16px;
+      }
+      .flame-container {
+        width: 80px;
+        height: 80px;
+      }
+      .flame {
+        font-size: 56px;
+      }
+      .streak-count {
+        width: 32px;
+        height: 32px;
+        font-size: 12px;
+      }
+
+      /* XP section */
+      .xp-bar-container {
+        height: 20px;
+      }
+    }
   </style>
 </head>
 <body>
