@@ -585,7 +585,10 @@
     <!-- Today Screen -->
     <div id="screen-today" class="screen active">
       <div class="header">
-        <h1>Today</h1>
+        <div>
+          <h1>Today</h1>
+          <p id="welcome-message" style="margin: 0; font-size: 14px; color: var(--text-muted);"></p>
+        </div>
         <div style="display: flex; gap: 8px;">
           <button class="btn btn-small" onclick="toggleTheme()">🌓</button>
           <button class="btn btn-small" onclick="showDateSelector()">📅 <span id="current-date"></span></button>
@@ -991,11 +994,22 @@
           // User is signed in
           loadStateFromFirebase();
           showScreen('today');
+          updateWelcomeMessage(user);
         } else {
           // User is signed out
           showLogin();
         }
       });
+    }
+
+    function updateWelcomeMessage(user) {
+      const welcomeEl = document.getElementById('welcome-message');
+      if (welcomeEl && user) {
+        const email = user.email;
+        const username = email.split('@')[0];
+        const displayName = username.charAt(0).toUpperCase() + username.slice(1);
+        welcomeEl.textContent = `Welcome, ${displayName}!`;
+      }
     }
 
     function loadStateFromFirebase() {
