@@ -1606,7 +1606,7 @@
 
       auth.signInWithEmailAndPassword(email, password)
         .then(() => {
-          // Signed in successfully
+          showToast('Welcome back! 🎉');
         })
         .catch(error => {
           showError(error.message);
@@ -1635,7 +1635,7 @@
 
       auth.createUserWithEmailAndPassword(email, password)
         .then(() => {
-          // Signed up successfully
+          showToast('Account created successfully! 🎉');
         })
         .catch(error => {
           showError(error.message);
@@ -1644,8 +1644,24 @@
 
     function logout() {
       auth.signOut().then(() => {
-        // Signed out
+        showToast('Logged out successfully');
       });
+    }
+
+    function showToast(message) {
+      const existingToast = document.querySelector('.toast');
+      if (existingToast) {
+        existingToast.remove();
+      }
+
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.textContent = message;
+      document.body.appendChild(toast);
+
+      setTimeout(() => {
+        toast.remove();
+      }, 3000);
     }
 
     function toggleTimer(habitId) {
