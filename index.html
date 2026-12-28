@@ -1241,7 +1241,7 @@
       // Check auth state
       auth.onAuthStateChanged(user => {
         if (user) {
-          // User is signed in - go directly to today screen
+          // User is signed in - go directly to today screen, never show landing
           loadStateFromFirebase();
           showScreen('today');
           updateWelcomeMessage(user);
@@ -1827,12 +1827,22 @@
     }
 
     function showLanding() {
+      // Don't show landing if user is logged in
+      if (auth.currentUser) {
+        showScreen('today');
+        return;
+      }
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
       document.getElementById('screen-landing').classList.add('active');
       document.body.classList.add('login-mode');
     }
 
     function showLogin() {
+      // Don't show login if user is already logged in
+      if (auth.currentUser) {
+        showScreen('today');
+        return;
+      }
       document.getElementById('login-form').style.display = 'block';
       document.getElementById('signup-form').style.display = 'none';
       document.getElementById('auth-error').classList.remove('show');
